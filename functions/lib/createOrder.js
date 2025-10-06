@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createOrder = void 0;
 const functions = __importStar(require("firebase-functions"));
 const admin = __importStar(require("firebase-admin"));
+const firestore_1 = require("firebase-admin/firestore");
 exports.createOrder = functions.https.onCall(async (data, context) => {
     const { rid, tableId, items, sessionId } = data;
     // Validate input
@@ -70,7 +71,7 @@ exports.createOrder = functions.https.onCall(async (data, context) => {
         // Verify all items exist and are available
         const itemIds = items.map(item => item.itemId);
         const menuItemsSnapshot = await db.collection(`restaurants/${rid}/menuItems`)
-            .where(admin.firestore.FieldPath.documentId(), 'in', itemIds)
+            .where(firestore_1.FieldPath.documentId(), 'in', itemIds)
             .get();
         if (menuItemsSnapshot.size !== itemIds.length) {
             throw new functions.https.HttpsError('not-found', 'One or more menu items not found');
@@ -109,13 +110,17 @@ exports.createOrder = functions.https.onCall(async (data, context) => {
         const dateString = today.toISOString().split('T')[0];
         // Use a transaction to increment the counter and create the order
         return db.runTransaction(async (transaction) => {
-            var _a;
+            var _a, _b;
             // Get or create the counter document for today
             const counterRef = db.doc(`restaurants/${rid}/counters/${dateString}`);
             const counterDoc = await transaction.get(counterRef);
             let tableCounters = {};
             if (counterDoc.exists) {
-                tableCounters = ((_a = counterDoc.data()) === null || _a === void 0 ? void 0 : _a.tableCounters) || {};
+                const d = counterDoc.data();
+                tableCounters = Object.assign({}, ((_a = d === null || d === void 0 ? void 0 : d.tableCounters) !== null && _a !== void 0 ? _a : {})); // тук вече е let, не const
+            }
+            if (counterDoc.exists) {
+                tableCounters = ((_b = counterDoc.data()) === null || _b === void 0 ? void 0 : _b.tableCounters) || {};
             }
             // Initialize counter for this table if it doesn't exist
             if (!tableCounters[tableId]) {
@@ -140,8 +145,8 @@ exports.createOrder = functions.https.onCall(async (data, context) => {
                     grand: grandTotal
                 },
                 sessionId,
-                createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                createdAt: firestore_1.FieldValue.serverTimestamp(),
+                updatedAt: firestore_1.FieldValue.serverTimestamp(),
                 paid: false
             };
             transaction.set(orderRef, orderData);

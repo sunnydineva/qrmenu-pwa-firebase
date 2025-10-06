@@ -1,5 +1,7 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
+import { FieldPath, FieldValue } from 'firebase-admin/firestore';
+
 
 // Define types
 interface OrderItem {
@@ -17,7 +19,7 @@ interface OrderData {
   sessionId: string;
 }
 
-export const createOrder = functions.https.onRequest(async (data: OrderData, context) => {
+export const createOrder = functions.https.onCall(async (data: OrderData, context) => {
   const { rid, tableId, items, sessionId } = data;
 
   // Validate input
@@ -60,7 +62,7 @@ export const createOrder = functions.https.onRequest(async (data: OrderData, con
     // Verify all items exist and are available
     const itemIds = items.map(item => item.itemId);
     const menuItemsSnapshot = await db.collection(`restaurants/${rid}/menuItems`)
-      .where(admin.firestore.FieldPath.documentId(), 'in', itemIds)
+      .where(FieldPath.documentId(), 'in', itemIds)
       .get();
 
     if (menuItemsSnapshot.size !== itemIds.length) {
@@ -111,7 +113,12 @@ export const createOrder = functions.https.onRequest(async (data: OrderData, con
       const counterRef = db.doc(`restaurants/${rid}/counters/${dateString}`);
       const counterDoc = await transaction.get(counterRef);
 
-      let tableCounters = {};
+      let tableCounters: Record<string, number> = {};
+      if (counterDoc.exists) {
+        const d = counterDoc.data() as { tableCounters?: Record<string, number> } | undefined;
+        tableCounters = { ...(d?.tableCounters ?? {}) }; // тук вече е let, не const
+      }
+
       if (counterDoc.exists) {
         tableCounters = counterDoc.data()?.tableCounters || {};
       }
@@ -143,8 +150,8 @@ export const createOrder = functions.https.onRequest(async (data: OrderData, con
           grand: grandTotal
         },
         sessionId,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
         paid: false
       };
 

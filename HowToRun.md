@@ -97,7 +97,7 @@ cd ..
 cp web/.env.example web/.env
 
 # Редактирайте .env файла с вашата Firebase конфигурация
-```
+
 
 ### 3. Стартиране на Firebase емулаторите
 
